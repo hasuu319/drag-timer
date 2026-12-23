@@ -1449,6 +1449,9 @@
                     elGpsAcc.textContent = accStr;
                     elStatusAcc.textContent = accStr;
                     document.getElementById('live-speed-acc').textContent = accStr;
+                    if (typeof updateGpsAccuracyUI === 'function') {
+  updateGpsAccuracyUI(accuracy);
+}
 
                     if (accuracy <= 12) {
                         elGpsIcon.className = 'w-3.5 h-3.5 text-emerald-400';

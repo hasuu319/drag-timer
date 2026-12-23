@@ -518,7 +518,7 @@
         const STORAGE_KEY_HISTORY = 'racebox_201m_pwa_history_v1';
         const STORAGE_KEY_TRACK = 'racebox_201m_pwa_saved_track_v1';
         const CACHE_NAME_TILES = 'racebox-osm-tiles-v1';
-        const LAUNCH_SPEED_KMH = 3.0;
+        const LAUNCH_SPEED_KMH = 1.5;
         const DIST_60FT = 18.288;
         const START_LINE_RADIUS_M = 12;
 
@@ -1476,7 +1476,7 @@
                     if (lastPos) {
                         dDist = haversine(lastPos.lat, lastPos.lon, latitude, longitude);
                         const dTime = (pos.timestamp - lastPos.ts) / 1000;
-                        if (speed === null && dTime > 0 && dDist > 0.8) spdKmh = (dDist / dTime) * 3.6;
+                        if (speed === null && dTime > 0 && dDist > 0.3) spdKmh = (dDist / dTime) * 3.6;
                     }
 
                     if (spdKmh > peakSpeedOnly) peakSpeedOnly = spdKmh;
@@ -1489,9 +1489,9 @@
                         if (isMapRaceMode && startLatLng) {
                             nearStart = haversine(latitude, longitude, startLatLng.lat, startLatLng.lng) <= START_LINE_RADIUS_M;
                         }
-                        if (spdKmh > LAUNCH_SPEED_KMH || (isMapRaceMode && nearStart && spdKmh > 1.5)) startRun(false);
+                        if (spdKmh > LAUNCH_SPEED_KMH || (isMapRaceMode && nearStart && spdKmh > 0.7)) startRun(false);
                     } else if (runState === 'RUNNING') {
-                        if (dDist >= 0.4) currentDistance += dDist;
+                        if (dDist >= 0.25) currentDistance += dDist;
                         let distToCheck = currentDistance;
                         if (isMapRaceMode && startLatLng && finishLatLng) {
                             const distFromStart = haversine(startLatLng.lat, startLatLng.lng, latitude, longitude);

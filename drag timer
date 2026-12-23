@@ -1,0 +1,1594 @@
+```html
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#050506">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="RaceBox 201M">
+    <title>RaceBox 201M GPS - PWA Offline-Ready</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Leaflet.js CSS & JS untuk Peta Interaktif -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'monospace'],
+                    },
+                    colors: {
+                        neonRed: '#ff3322',
+                        deviceBg: '#121316',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #050506;
+            color: #ffffff;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            overflow-x: hidden;
+        }
+
+        /* Bentuk Bodi Octagonal RaceBox dengan garis neon merah */
+        .racebox-shell {
+            background: linear-gradient(160deg, #1b1d22 0%, #0e0f12 100%);
+            border: 2px solid #2b2e35;
+            border-radius: 42px;
+            box-shadow:
+                0 25px 60px rgba(0, 0, 0, 0.9),
+                inset 0 1px 1px rgba(255, 255, 255, 0.08);
+            position: relative;
+        }
+
+        /* Garis Lampu Merah Neon di dalam bezel */
+        .racebox-neon-ring {
+            border: 2.5px solid #ff3b2f;
+            border-radius: 34px;
+            box-shadow:
+                0 0 12px rgba(255, 59, 47, 0.75),
+                0 0 24px rgba(255, 59, 47, 0.35),
+                inset 0 0 10px rgba(255, 59, 47, 0.45);
+        }
+
+        /* Tombol Fisik Bulat RaceBox */
+        .hw-btn {
+            background: radial-gradient(circle at 35% 30%, #2d3138 0%, #15171b 70%, #0c0d10 100%);
+            border: 2px solid #23262c;
+            box-shadow:
+                0 6px 14px rgba(0, 0, 0, 0.85),
+                inset 0 2px 3px rgba(255, 255, 255, 0.12),
+                inset 0 -3px 6px rgba(0, 0, 0, 0.7);
+            transition: transform 0.08s ease, box-shadow 0.08s ease, border-color 0.12s ease;
+        }
+
+        .hw-btn:active {
+            transform: scale(0.92);
+            border-color: #ff3b2f;
+            box-shadow:
+                0 2px 6px rgba(0, 0, 0, 0.9),
+                0 0 14px rgba(255, 59, 47, 0.45),
+                inset 0 2px 6px rgba(0, 0, 0, 0.9);
+        }
+
+        /* Layar OLED Hitam Pekat */
+        .oled-screen {
+            background-color: #000000;
+            border: 2px solid #3c3f45;
+            box-shadow: inset 0 0 12px rgba(255, 255, 255, 0.05);
+        }
+
+        /* Scrollbar tipis putih di sisi kanan menu */
+        .menu-scrollbar {
+            width: 3px;
+            background: rgba(255, 255, 255, 0.25);
+            border-radius: 99px;
+        }
+        .menu-scrollbar-thumb {
+            width: 3px;
+            background: #ffffff;
+            border-radius: 99px;
+            transition: transform 0.15s ease, top 0.15s ease;
+        }
+
+        /* Peta Leaflet Tema Gelap Kontras Tinggi */
+        #track-map {
+            background: #07090b;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        .leaflet-tile-pane {
+            filter: grayscale(85%) invert(92%) contrast(110%) brightness(90%);
+        }
+        .leaflet-control-attribution {
+            display: none !important;
+        }
+        .leaflet-control-zoom a {
+            background-color: #111 !important;
+            color: #fff !important;
+            border-color: #333 !important;
+            width: 24px !important;
+            height: 24px !important;
+            line-height: 22px !important;
+            font-size: 14px !important;
+        }
+
+        /* Background Grid/Radar untuk mode Offline tanpa tile peta */
+        .offline-radar-grid {
+            background-color: #060807;
+            background-image:
+                linear-gradient(rgba(16, 185, 129, 0.14) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(16, 185, 129, 0.14) 1px, transparent 1px),
+                radial-gradient(circle at center, rgba(16, 185, 129, 0.12) 0%, transparent 65%);
+            background-size: 24px 24px, 24px 24px, 100% 100%;
+        }
+
+        /* Lampu Start / Christmas Tree */
+        .tree-bulb {
+            transition: background-color 0.08s ease, box-shadow 0.08s ease;
+        }
+        .bulb-amber-on {
+            background-color: #f59e0b !important;
+            box-shadow: 0 0 10px #f59e0b, 0 0 20px rgba(245, 158, 11, 0.6);
+        }
+        .bulb-green-on {
+            background-color: #10b981 !important;
+            box-shadow: 0 0 12px #10b981, 0 0 24px rgba(16, 185, 129, 0.7);
+        }
+
+        /* Scrollbar halus untuk riwayat & setup */
+        .thin-scroll::-webkit-scrollbar {
+            width: 3px;
+        }
+        .thin-scroll::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.4);
+            border-radius: 99px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-2 sm:p-5">
+
+    <!-- Bar Tombol Atas (Di luar bodi perangkat) -->
+    <div class="w-full max-w-[780px] flex flex-wrap items-center justify-between gap-2 mb-2.5 px-2">
+        <div class="flex items-center gap-2 text-[11px] font-mono text-zinc-400">
+            <span id="top-net-dot" class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
+            <span>RACEBOX 201M PWA</span>
+            <span id="top-net-badge" class="px-1.5 py-0.5 rounded bg-emerald-950 border border-emerald-700/70 text-[9px] text-emerald-300 font-bold">ONLINE</span>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <!-- Tombol Wake Lock (Layar Tetap Menyala) -->
+            <button id="btn-wakelock" onclick="toggleWakeLock()" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-[10px] sm:text-[11px] font-mono text-zinc-300 transition active:scale-95">
+                <span id="wl-dot" class="w-1.5 h-1.5 rounded-full bg-zinc-500"></span>
+                <span id="wl-label">Wake Lock: OFF</span>
+            </button>
+
+            <!-- Tombol Fullscreen / Landscape -->
+            <button id="btn-fullscreen" onclick="toggleFullscreenLandscape()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-[10px] sm:text-[11px] font-mono text-zinc-200 transition active:scale-95">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4"/>
+                </svg>
+                <span id="fs-label">Fullscreen / Landscape</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Perangkat Utama RaceBox Style (Landscape Rasio Lebar) -->
+    <div class="w-full max-w-[780px]">
+        <div class="racebox-shell p-2 sm:p-3">
+            <div class="racebox-neon-ring px-2.5 sm:px-5 py-3 sm:py-5 flex items-center justify-between gap-2 sm:gap-4">
+
+                <!-- TOMBOL KIRI: ATAS (▲) & BAWAH (▼) -->
+                <div class="flex flex-col gap-5 sm:gap-8 shrink-0">
+                    <button id="btn-up" onclick="pressUp()" aria-label="Atas" class="hw-btn w-11 h-11 sm:w-16 sm:h-16 rounded-full flex items-center justify-center text-zinc-400 hover:text-white">
+                        <svg class="w-4 h-4 sm:w-5 sm:h-5 fill-current" viewBox="0 0 24 24">
+                            <path d="M12 6l-8 12h16z"/>
+                        </svg>
+                    </button>
+                    <button id="btn-down" onclick="pressDown()" aria-label="Bawah" class="hw-btn w-11 h-11 sm:w-16 sm:h-16 rounded-full flex items-center justify-center text-zinc-400 hover:text-white">
+                        <svg class="w-4 h-4 sm:w-5 sm:h-5 fill-current" viewBox="0 0 24 24">
+                            <path d="M12 18l8-12H4z"/>
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- LAYAR TENGAH (OLED) -->
+                <div class="oled-screen flex-1 h-[245px] sm:h-[305px] flex flex-col overflow-hidden relative">
+
+                    <!-- Status Bar Atas -->
+                    <div class="h-7 sm:h-8 px-2.5 flex items-center justify-between border-b border-white/80 text-[10px] sm:text-xs font-sans shrink-0 bg-black z-20">
+                        <!-- Kiri: Baterai & WiFi / Offline -->
+                        <div class="flex items-center gap-2">
+                            <div class="flex items-center" title="Baterai Perangkat">
+                                <div class="w-5 h-2.5 border border-emerald-400 rounded-[2px] p-[1px] flex items-center">
+                                    <div id="bat-fill" class="w-4/5 h-full bg-emerald-400 rounded-[1px]"></div>
+                                </div>
+                                <div class="w-[2px] h-1 bg-emerald-400 ml-[1px] rounded-r-[1px]"></div>
+                            </div>
+                            <svg id="wifi-icon" class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M5 12.55a11 11 0 0114.08 0M1.42 9a16 16 0 0121.16 0M8.53 16.11a6 6 0 016.95 0M12 20h.01"/>
+                            </svg>
+                        </div>
+
+                        <!-- Tengah: Judul Mode -->
+                        <div id="screen-title" class="font-semibold tracking-wide text-white text-[11px] sm:text-[13px] truncate px-2">
+                            Drag Mode
+                        </div>
+
+                        <!-- Kanan: Ikon GPS & Bar Sinyal -->
+                        <div class="flex items-center gap-1.5">
+                            <span id="status-acc" class="hidden sm:inline font-mono text-[9px] text-zinc-400">±--m</span>
+                            <svg id="gps-icon" class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 21s-6-5.33-6-10a6 6 0 1112 0c0 4.67-6 10-6 10z"/>
+                                <circle cx="12" cy="11" r="2"/>
+                            </svg>
+                            <div class="flex items-end gap-[2px] h-3">
+                                <span id="sig-1" class="w-[2.5px] h-1 bg-white"></span>
+                                <span id="sig-2" class="w-[2.5px] h-2 bg-white"></span>
+                                <span id="sig-3" class="w-[2.5px] h-3 bg-white/30"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- VIEW 1: MENU UTAMA -->
+                    <div id="view-menu" class="flex-1 flex relative">
+                        <div id="menu-list" class="flex-1 flex flex-col justify-between py-0.5 text-center font-sans font-bold text-base sm:text-2xl tracking-tight">
+                            <!-- Diisi oleh JS -->
+                        </div>
+                        <div class="w-1.5 py-1 pr-0.5 flex flex-col justify-center">
+                            <div class="menu-scrollbar h-full relative">
+                                <div id="menu-thumb" class="menu-scrollbar-thumb h-1/2 absolute top-0 left-0"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- VIEW 2: SPEEDOMETER (Mode Speed GPS Real-Time) -->
+                    <div id="view-speed" class="hidden flex-1 flex flex-col justify-between p-3 font-mono">
+                        <div class="flex items-center justify-between text-[10px] sm:text-xs text-zinc-400">
+                            <span class="px-1.5 py-0.5 bg-white text-black font-bold rounded-[2px]">SPEED</span>
+                            <span id="spd-gps-status" class="text-amber-400 font-bold">WAITING GPS</span>
+                            <button onclick="resetPeakSpeed()" class="px-1.5 py-0.5 border border-zinc-600 rounded text-[9px] text-zinc-200 hover:bg-zinc-800">RESET MAX</button>
+                        </div>
+                        <div class="text-center my-auto">
+                            <div id="live-speed-big" class="text-5xl sm:text-7xl font-extrabold text-white tabular-nums leading-none">
+                                0.0
+                            </div>
+                            <div class="text-[10px] sm:text-xs tracking-[0.25em] text-zinc-400 mt-1">KM/H</div>
+                        </div>
+                        <div class="grid grid-cols-2 border-t border-white/25 pt-1.5 text-[10px] sm:text-xs">
+                            <div>
+                                <span class="text-zinc-400">TOP SPEED:</span>
+                                <span id="live-speed-max" class="font-bold text-red-400 ml-1">0.0 km/h</span>
+                            </div>
+                            <div class="text-right">
+                                <span class="text-zinc-400">ACCURACY:</span>
+                                <span id="live-speed-acc" class="font-bold text-white ml-1">±--m</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- VIEW 3: PETA INTERAKTIF (Map Track 201m + Offline Radar Fallback) -->
+                    <div id="view-map" class="hidden flex-1 flex flex-col relative">
+                        <!-- Container Peta Leaflet -->
+                        <div id="track-map" class="flex-1"></div>
+
+                        <!-- Container Fallback Radar/Grid Offline (Otomatis muncul saat offline & tanpa tile) -->
+                        <div id="offline-radar" class="hidden flex-1 offline-radar-grid relative flex flex-col items-center justify-center p-2 font-mono">
+                            <canvas id="radar-canvas" class="w-full h-full max-w-[320px] max-h-[165px]"></canvas>
+                            <div class="absolute top-8 left-2 text-[9px] text-emerald-400 bg-black/75 px-1.5 py-0.5 rounded border border-emerald-500/40">
+                                MODE RADAR OFFLINE
+                            </div>
+                            <div id="radar-info" class="text-[10px] text-zinc-300 bg-black/80 px-2 py-0.5 rounded border border-zinc-700 mt-1">
+                                Menunggu koordinat START/FINISH
+                            </div>
+                        </div>
+
+                        <!-- Overlay Info Jarak & Petunjuk Atas -->
+                        <div class="absolute top-1.5 left-1.5 right-1.5 z-[400] flex items-center justify-between gap-1 pointer-events-none">
+                            <div id="map-step-badge" class="px-2 py-0.5 rounded bg-black/85 border border-white/30 text-[9px] sm:text-[10px] font-mono text-white">
+                                Tap peta: <span class="text-emerald-400 font-bold">START</span>
+                            </div>
+                            <div class="flex items-center gap-1">
+                                <button onclick="toggleRadarMode()" class="pointer-events-auto px-1.5 py-0.5 rounded bg-zinc-900/90 border border-zinc-600 text-[9px] font-mono text-zinc-200 hover:bg-zinc-800">
+                                    <span id="radar-toggle-txt">Radar</span>
+                                </button>
+                                <div id="map-dist-badge" class="hidden px-2 py-0.5 rounded bg-black/85 border border-emerald-500/60 text-[9px] sm:text-[10px] font-mono text-emerald-400 font-bold">
+                                    0 m
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Bar Kontrol Bawah Peta -->
+                        <div class="bg-black/95 border-t border-white/30 px-2 py-1.5 flex items-center justify-between gap-1 z-[400] text-[9px] sm:text-[10px] font-mono">
+                            <div class="flex items-center gap-1">
+                                <button onclick="centerMapOnGPS()" class="px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-white active:scale-95">
+                                    GPS
+                                </button>
+                                <button onclick="resetMapTrack()" class="px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-zinc-200 active:scale-95">
+                                    Reset
+                                </button>
+                                <button id="btn-lock-201" onclick="toggleLock201()" class="px-2 py-1 rounded bg-emerald-900/60 border border-emerald-500/70 text-emerald-300 active:scale-95">
+                                    201m: ON
+                                </button>
+                            </div>
+                            <button id="btn-map-start" onclick="startRaceFromMap()" class="px-2.5 py-1 rounded bg-white text-black font-bold hover:bg-zinc-200 disabled:opacity-40 active:scale-95" disabled>
+                                MULAI RACE
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- VIEW 4: LAYAR TIMER / DRAG RACE AKTIF -->
+                    <div id="view-timer" class="hidden flex-1 flex flex-col justify-between p-2.5 sm:p-3 font-mono">
+                        <div class="flex items-center justify-between text-[10px] sm:text-xs text-zinc-300">
+                            <span id="timer-mode-badge" class="px-1.5 py-0.5 bg-white text-black font-bold rounded-[2px]">
+                                201M
+                            </span>
+                            <span id="timer-status-text" class="text-amber-400 font-bold tracking-wider">
+                                STANDBY
+                            </span>
+                            <span id="gps-acc-text" class="text-zinc-400">±--m</span>
+                        </div>
+
+                        <!-- Lampu Start (Christmas Tree Mini) -->
+                        <div id="christmas-tree" class="hidden flex items-center justify-center gap-2.5 my-1">
+                            <span id="bulb-1" class="tree-bulb w-3.5 h-3.5 rounded-full bg-zinc-800 border border-zinc-600"></span>
+                            <span id="bulb-2" class="tree-bulb w-3.5 h-3.5 rounded-full bg-zinc-800 border border-zinc-600"></span>
+                            <span id="bulb-3" class="tree-bulb w-3.5 h-3.5 rounded-full bg-zinc-800 border border-zinc-600"></span>
+                            <span id="bulb-go" class="tree-bulb w-4 h-4 rounded-full bg-zinc-800 border border-zinc-600"></span>
+                        </div>
+
+                        <!-- Angka Timer Besar -->
+                        <div class="text-center my-auto">
+                            <div id="timer-digits" class="text-4xl sm:text-6xl font-extrabold tracking-tight text-white tabular-nums leading-none">
+                                00.000
+                            </div>
+                            <div class="text-[9px] sm:text-[10px] tracking-[0.2em] text-zinc-400 mt-1">
+                                ELAPSED TIME (SEC)
+                            </div>
+                        </div>
+
+                        <!-- Baris Bawah: Speed & Distance -->
+                        <div class="grid grid-cols-2 gap-2 border-t border-white/25 pt-1.5">
+                            <div class="text-left">
+                                <div class="text-[9px] text-zinc-400">SPEED (KM/H)</div>
+                                <div id="speed-digits" class="text-lg sm:text-2xl font-bold text-white tabular-nums leading-tight">
+                                    0.0
+                                </div>
+                            </div>
+                            <div class="text-right">
+                                <div class="text-[9px] text-zinc-400">DIST (<span id="target-dist-label">201</span>M)</div>
+                                <div id="dist-digits" class="text-lg sm:text-2xl font-bold text-emerald-400 tabular-nums leading-tight">
+                                    0.0
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- VIEW 5: HASIL FINIS -->
+                    <div id="view-result" class="hidden flex-1 flex flex-col justify-between p-2.5 sm:p-3 font-mono">
+                        <div class="flex items-center justify-between border-b border-white/30 pb-1 text-[10px] sm:text-xs">
+                            <span class="font-bold text-emerald-400">RUN FINISHED</span>
+                            <span id="res-mode-tag" class="text-white font-bold">201M</span>
+                        </div>
+
+                        <div class="text-center my-1">
+                            <div class="text-[9px] text-zinc-400">FINAL TIME (ET)</div>
+                            <div id="res-et" class="text-3xl sm:text-5xl font-extrabold text-white tabular-nums leading-none">
+                                00.000
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-4 gap-1 text-center border-t border-white/25 pt-1.5 text-[9px] sm:text-[11px]">
+                            <div>
+                                <div class="text-[8px] text-zinc-400">TRAP</div>
+                                <div id="res-trap" class="font-bold text-white">0.0</div>
+                            </div>
+                            <div>
+                                <div class="text-[8px] text-zinc-400">TOP</div>
+                                <div id="res-top" class="font-bold text-red-400">0.0</div>
+                            </div>
+                            <div>
+                                <div class="text-[8px] text-zinc-400">60FT</div>
+                                <div id="res-60ft" class="font-bold text-zinc-200">--.--</div>
+                            </div>
+                            <div>
+                                <div class="text-[8px] text-zinc-400">0-60</div>
+                                <div id="res-060" class="font-bold text-emerald-300">--.--</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- VIEW 6: RIWAYAT LARI -->
+                    <div id="view-history" class="hidden flex-1 flex flex-col p-2 sm:p-3 font-mono overflow-hidden">
+                        <div class="flex items-center justify-between border-b border-white/30 pb-1 mb-1.5 text-[10px] sm:text-xs">
+                            <span class="font-bold text-white">LAST RUNS</span>
+                            <div class="flex items-center gap-2">
+                                <span id="history-count" class="text-zinc-400">0 REC</span>
+                                <button onclick="clearHistory()" class="text-[9px] text-red-400 hover:underline">HAPUS</button>
+                            </div>
+                        </div>
+                        <div id="history-container" class="thin-scroll flex-1 overflow-y-auto space-y-1 text-[10px] sm:text-xs pr-1">
+                            <div class="text-center text-zinc-500 py-6">Belum ada data.</div>
+                        </div>
+                    </div>
+
+                    <!-- VIEW 7: OFFLINE SETUP & STATUS PWA -->
+                    <div id="view-offline" class="hidden flex-1 flex flex-col p-2.5 sm:p-3 font-mono overflow-hidden">
+                        <div class="flex items-center justify-between border-b border-white/30 pb-1 mb-1.5 text-[10px] sm:text-xs">
+                            <span class="font-bold text-emerald-400">OFFLINE SETUP</span>
+                            <span id="pwa-sw-badge" class="text-[9px] text-zinc-400">SW: INIT</span>
+                        </div>
+
+                        <div class="thin-scroll flex-1 overflow-y-auto space-y-1.5 text-[10px] sm:text-[11px] pr-1">
+                            <div class="flex items-center justify-between bg-zinc-900/80 border border-zinc-800 px-2 py-1 rounded">
+                                <span class="text-zinc-400">Koneksi Jaringan</span>
+                                <span id="setup-net-status" class="font-bold text-emerald-400">ONLINE</span>
+                            </div>
+                            <div class="flex items-center justify-between bg-zinc-900/80 border border-zinc-800 px-2 py-1 rounded">
+                                <span class="text-zinc-400">Service Worker</span>
+                                <span id="setup-sw-status" class="font-bold text-amber-400">Cek...</span>
+                            </div>
+                            <div class="flex items-center justify-between bg-zinc-900/80 border border-zinc-800 px-2 py-1 rounded">
+                                <span class="text-zinc-400">Tile Peta Tercache</span>
+                                <span id="setup-tile-count" class="font-bold text-white">0 tile</span>
+                            </div>
+                            <div class="flex items-center justify-between bg-zinc-900/80 border border-zinc-800 px-2 py-1 rounded">
+                                <span class="text-zinc-400">Screen Wake Lock</span>
+                                <span id="setup-wl-status" class="font-bold text-zinc-300">OFF</span>
+                            </div>
+                            <div class="flex items-center justify-between bg-zinc-900/80 border border-zinc-800 px-2 py-1 rounded">
+                                <span class="text-zinc-400">Trek Tersimpan</span>
+                                <span id="setup-track-status" class="font-bold text-zinc-300">Belum ada</span>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-1.5 pt-1">
+                                <button onclick="toggleWakeLock()" class="py-1.5 rounded bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 text-white text-[9px] sm:text-[10px] font-bold active:scale-95">
+                                    Toggle WakeLock
+                                </button>
+                                <button onclick="clearCachedTiles()" class="py-1.5 rounded bg-red-950/70 hover:bg-red-900/70 border border-red-700/60 text-red-200 text-[9px] sm:text-[10px] font-bold active:scale-95">
+                                    Hapus Cache Tile
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Toast Notifikasi Internal -->
+                    <div id="toast-msg" class="hidden absolute bottom-2 left-1/2 -translate-x-1/2 z-[500] px-3 py-1 rounded bg-white text-black font-mono text-[10px] font-bold shadow-lg whitespace-nowrap">
+                        Notifikasi
+                    </div>
+
+                </div>
+
+                <!-- TOMBOL KANAN: KEMBALI (◀) & PILIH / OK (▶) -->
+                <div class="flex flex-col gap-5 sm:gap-8 shrink-0">
+                    <button id="btn-back" onclick="pressBack()" aria-label="Kembali" class="hw-btn w-11 h-11 sm:w-16 sm:h-16 rounded-full flex items-center justify-center text-zinc-400 hover:text-white">
+                        <svg class="w-4 h-4 sm:w-5 sm:h-5 fill-current" viewBox="0 0 24 24">
+                            <path d="M6 12l12-8v16z"/>
+                        </svg>
+                    </button>
+                    <button id="btn-ok" onclick="pressOk()" aria-label="Pilih / Mulai" class="hw-btn w-11 h-11 sm:w-16 sm:h-16 rounded-full flex items-center justify-center text-zinc-400 hover:text-white relative">
+                        <svg class="w-4 h-4 sm:w-5 sm:h-5 fill-current" viewBox="0 0 24 24">
+                            <path d="M18 12L6 4v16z"/>
+                        </svg>
+                        <span class="w-2.5 h-2.5 rounded-full bg-zinc-300/80 absolute -bottom-1 -left-1 pointer-events-none"></span>
+                    </button>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- Petunjuk Singkat Tombol di Bawah Perangkat -->
+        <div class="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[10px] sm:text-[11px] font-mono text-zinc-400">
+            <span><strong class="text-white">▲ / ▼</strong> Pilih Menu</span>
+            <span><strong class="text-white">▶</strong> Masuk / ARM / Simulasi</span>
+            <span><strong class="text-white">◀</strong> Kembali / Reset</span>
+        </div>
+        <div id="bottom-hint" class="mt-1.5 text-center text-[10px] sm:text-[11px] font-mono text-zinc-500">
+            Pilih <strong class="text-white">Offline Setup</strong> untuk melihat status cache PWA &amp; Wake Lock.
+        </div>
+    </div>
+
+    <script>
+        // ============================================================
+        // KONFIGURASI & STORAGE KEYS
+        // ============================================================
+        const STORAGE_KEY_HISTORY = 'racebox_201m_pwa_history_v1';
+        const STORAGE_KEY_TRACK = 'racebox_201m_pwa_saved_track_v1';
+        const CACHE_NAME_TILES = 'racebox-osm-tiles-v1';
+        const LAUNCH_SPEED_KMH = 3.0;
+        const DIST_60FT = 18.288;
+        const START_LINE_RADIUS_M = 12;
+
+        const menuItems = [
+            { id: 'speed', label: 'Speed', target: 0 },
+            { id: 'distance', label: 'Distance', target: 201 },
+            { id: 'map201', label: 'Map Track 201m', target: 201 },
+            { id: 'custom', label: 'Custom / Sim', target: 201 },
+            { id: 'history', label: 'History', target: 0 },
+            { id: 'offline', label: 'Offline Setup', target: 0 },
+        ];
+
+        let selectedIndex = 2; // Default sorot Map Track 201m
+        let currentView = 'MENU'; // MENU | SPEED | MAP | TIMER | RESULT | HISTORY | OFFLINE
+        let runState = 'IDLE'; // IDLE | COUNTDOWN | ARMED | RUNNING | DEMO | FINISHED
+
+        let targetDistance = 201;
+        let isDemoMode = false;
+        let isMapRaceMode = false;
+
+        // GPS State
+        let currentCoords = null;
+        let lastPos = null;
+        let runStartTime = 0;
+        let timerInterval = null;
+        let demoInterval = null;
+        let countdownTimeouts = [];
+        let currentDistance = 0;
+        let currentSpeed = 0;
+        let peakSpeedOnly = 0;
+        let topSpeed = 0;
+        let trapSpeed = 0;
+        let split60ft = null;
+        let split060 = null;
+
+        // Peta Leaflet & Offline Radar State
+        let map = null;
+        let startLatLng = null;
+        let finishLatLng = null;
+        let startMarker = null;
+        let finishMarker = null;
+        let userMarker = null;
+        let trackLine = null;
+        let lockTo201 = true;
+        let forceRadarMode = false;
+
+        // PWA & WakeLock State
+        let wakeLockSentinel = null;
+        let swStatusText = 'INIT';
+        let cachedTilesCount = 0;
+
+        // Elemen DOM
+        const elTitle = document.getElementById('screen-title');
+        const elMenuList = document.getElementById('menu-list');
+        const elMenuThumb = document.getElementById('menu-thumb');
+
+        const viewMenu = document.getElementById('view-menu');
+        const viewSpeed = document.getElementById('view-speed');
+        const viewMap = document.getElementById('view-map');
+        const viewTimer = document.getElementById('view-timer');
+        const viewResult = document.getElementById('view-result');
+        const viewHistory = document.getElementById('view-history');
+        const viewOffline = document.getElementById('view-offline');
+
+        const elGpsIcon = document.getElementById('gps-icon');
+        const elWifiIcon = document.getElementById('wifi-icon');
+        const elSig2 = document.getElementById('sig-2');
+        const elSig3 = document.getElementById('sig-3');
+        const elStatusAcc = document.getElementById('status-acc');
+        const elGpsAcc = document.getElementById('gps-acc-text');
+
+        const elTimerBadge = document.getElementById('timer-mode-badge');
+        const elTimerStatus = document.getElementById('timer-status-text');
+        const elTimerDigits = document.getElementById('timer-digits');
+        const elSpeedDigits = document.getElementById('speed-digits');
+        const elDistDigits = document.getElementById('dist-digits');
+        const elTargetDistLabel = document.getElementById('target-dist-label');
+        const elChristmasTree = document.getElementById('christmas-tree');
+        const elBottomHint = document.getElementById('bottom-hint');
+
+        // ============================================================
+        // 1. INLINE WEB APP MANIFEST & SERVICE WORKER (PWA)
+        // ============================================================
+        function registerInlineManifest() {
+            try {
+                const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="36" fill="#0e0f12"/><rect x="14" y="14" width="164" height="164" rx="28" fill="none" stroke="#ff3b2f" stroke-width="8"/><text x="96" y="112" text-anchor="middle" fill="#ffffff" font-family="monospace" font-weight="800" font-size="48">201M</text></svg>`;
+                const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSvg);
+
+                const manifest = {
+                    name: 'RaceBox 201M GPS Drag Timer',
+                    short_name: 'RaceBox 201M',
+                    description: 'Timer motor drag 201 meter dengan GPS, peta offline-ready, dan mode simulasi.',
+                    start_url: location.href,
+                    display: 'standalone',
+                    orientation: 'landscape',
+                    background_color: '#050506',
+                    theme_color: '#050506',
+                    icons: [{ src: iconUrl, sizes: '192x192', type: 'image/svg+xml' }]
+                };
+
+                const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+                const manifestUrl = URL.createObjectURL(blob);
+                const link = document.createElement('link');
+                link.rel = 'manifest';
+                link.href = manifestUrl;
+                document.head.appendChild(link);
+            } catch (e) {}
+        }
+
+        function registerInlineServiceWorker() {
+            if (!('serviceWorker' in navigator) || location.protocol === 'file:') {
+                swStatusText = location.protocol === 'file:' ? 'LOCAL FILE (NO SW)' : 'TIDAK DIDUKUNG';
+                updateOfflineSetupUI();
+                return;
+            }
+
+            try {
+                const swCode = `
+                    const APP_CACHE = 'racebox-app-shell-v1';
+                    const TILE_CACHE = '${CACHE_NAME_TILES}';
+
+                    self.addEventListener('install', (event) => {
+                        self.skipWaiting();
+                    });
+
+                    self.addEventListener('activate', (event) => {
+                        event.waitUntil(self.clients.claim());
+                    });
+
+                    self.addEventListener('fetch', (event) => {
+                        const req = event.request;
+                        if (req.method !== 'GET') return;
+
+                        const url = req.url;
+                        // Cache tile OpenStreetMap (cache-first agar jalan offline)
+                        if (url.includes('tile.openstreetmap.org')) {
+                            event.respondWith(
+                                caches.open(TILE_CACHE).then((cache) =>
+                                    cache.match(req).then((cached) => {
+                                        if (cached) return cached;
+                                        return fetch(req).then((res) => {
+                                            if (res && res.ok) cache.put(req, res.clone());
+                                            return res;
+                                        }).catch(() => cached || new Response('', { status: 503 }));
+                                    })
+                                )
+                            );
+                            return;
+                        }
+
+                        // Strategi network-first dengan fallback cache untuk app shell
+                        event.respondWith(
+                            fetch(req).then((res) => {
+                                if (res && res.ok) {
+                                    const copy = res.clone();
+                                    caches.open(APP_CACHE).then((c) => c.put(req, copy));
+                                }
+                                return res;
+                            }).catch(() => caches.match(req))
+                        );
+                    });
+                `;
+                const swBlob = new Blob([swCode], { type: 'text/javascript' });
+                const swUrl = URL.createObjectURL(swBlob);
+
+                navigator.serviceWorker.register(swUrl)
+                    .then(() => {
+                        swStatusText = 'AKTIF (READY)';
+                        updateOfflineSetupUI();
+                    })
+                    .catch(() => {
+                        swStatusText = 'FALLBACK (OK)';
+                        updateOfflineSetupUI();
+                    });
+            } catch (e) {
+                swStatusText = 'FALLBACK (OK)';
+                updateOfflineSetupUI();
+            }
+        }
+
+        async function refreshCachedTileCount() {
+            if (!('caches' in window)) {
+                cachedTilesCount = 0;
+                return;
+            }
+            try {
+                const cache = await caches.open(CACHE_NAME_TILES);
+                const keys = await cache.keys();
+                cachedTilesCount = keys.length;
+            } catch (e) {
+                cachedTilesCount = 0;
+            }
+            updateOfflineSetupUI();
+        }
+
+        async function clearCachedTiles() {
+            playBeep(500, 0.06);
+            if ('caches' in window) {
+                await caches.delete(CACHE_NAME_TILES);
+                cachedTilesCount = 0;
+                updateOfflineSetupUI();
+                showToast('Cache tile peta dihapus');
+            }
+        }
+
+        function updateNetworkStatus() {
+            const isOnline = navigator.onLine;
+            const dot = document.getElementById('top-net-dot');
+            const badge = document.getElementById('top-net-badge');
+            const setupNet = document.getElementById('setup-net-status');
+
+            if (isOnline) {
+                dot.className = 'inline-block w-2 h-2 rounded-full bg-emerald-500';
+                badge.textContent = 'ONLINE';
+                badge.className = 'px-1.5 py-0.5 rounded bg-emerald-950 border border-emerald-700/70 text-[9px] text-emerald-300 font-bold';
+                elWifiIcon.className = 'w-3.5 h-3.5 text-emerald-400';
+                if (setupNet) {
+                    setupNet.textContent = 'ONLINE';
+                    setupNet.className = 'font-bold text-emerald-400';
+                }
+            } else {
+                dot.className = 'inline-block w-2 h-2 rounded-full bg-amber-500 animate-pulse';
+                badge.textContent = 'OFFLINE';
+                badge.className = 'px-1.5 py-0.5 rounded bg-amber-950 border border-amber-700/70 text-[9px] text-amber-300 font-bold';
+                elWifiIcon.className = 'w-3.5 h-3.5 text-red-500';
+                if (setupNet) {
+                    setupNet.textContent = 'OFFLINE (GPS ONLY)';
+                    setupNet.className = 'font-bold text-amber-400';
+                }
+            }
+
+            if (currentView === 'MAP') updateMapOrRadarVisibility();
+        }
+
+        // ============================================================
+        // 2. SCREEN WAKE LOCK API
+        // ============================================================
+        async function toggleWakeLock() {
+            playBeep(780, 0.05);
+            if (!('wakeLock' in navigator)) {
+                showToast('Browser tidak mendukung Wake Lock');
+                return;
+            }
+            if (wakeLockSentinel) {
+                try {
+                    await wakeLockSentinel.release();
+                } catch (e) {}
+                wakeLockSentinel = null;
+                updateWakeLockUI(false);
+                showToast('Wake Lock dimatikan');
+            } else {
+                try {
+                    wakeLockSentinel = await navigator.wakeLock.request('screen');
+                    wakeLockSentinel.addEventListener('release', () => {
+                        wakeLockSentinel = null;
+                        updateWakeLockUI(false);
+                    });
+                    updateWakeLockUI(true);
+                    showToast('Layar akan tetap menyala');
+                } catch (e) {
+                    showToast('Gagal mengaktifkan Wake Lock');
+                }
+            }
+        }
+
+        function updateWakeLockUI(active) {
+            const dot = document.getElementById('wl-dot');
+            const lbl = document.getElementById('wl-label');
+            const setupWl = document.getElementById('setup-wl-status');
+            if (active) {
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse';
+                lbl.textContent = 'Wake Lock: ON';
+                if (setupWl) {
+                    setupWl.textContent = 'AKTIF';
+                    setupWl.className = 'font-bold text-emerald-400';
+                }
+            } else {
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-zinc-500';
+                lbl.textContent = 'Wake Lock: OFF';
+                if (setupWl) {
+                    setupWl.textContent = 'OFF';
+                    setupWl.className = 'font-bold text-zinc-400';
+                }
+            }
+        }
+
+        function updateOfflineSetupUI() {
+            const elSwBadge = document.getElementById('pwa-sw-badge');
+            const elSwSetup = document.getElementById('setup-sw-status');
+            const elTiles = document.getElementById('setup-tile-count');
+            const elTrack = document.getElementById('setup-track-status');
+
+            if (elSwBadge) elSwBadge.textContent = `SW: ${swStatusText.split(' ')[0]}`;
+            if (elSwSetup) {
+                elSwSetup.textContent = swStatusText;
+                elSwSetup.className = swStatusText.includes('AKTIF') ? 'font-bold text-emerald-400' : 'font-bold text-amber-400';
+            }
+            if (elTiles) elTiles.textContent = `${cachedTilesCount} tile`;
+            if (elTrack) {
+                if (startLatLng && finishLatLng) {
+                    elTrack.textContent = `Tersimpan (${targetDistance}m)`;
+                    elTrack.className = 'font-bold text-emerald-400';
+                } else {
+                    elTrack.textContent = 'Belum ada';
+                    elTrack.className = 'font-bold text-zinc-400';
+                }
+            }
+        }
+
+        // ============================================================
+        // 3. AUDIO & NOTIFIKASI
+        // ============================================================
+        let audioCtx = null;
+        function playBeep(freq = 900, dur = 0.06, vol = 0.12) {
+            try {
+                if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.value = freq;
+                gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + dur);
+            } catch (e) {}
+        }
+
+        function showToast(msg) {
+            const t = document.getElementById('toast-msg');
+            t.textContent = msg;
+            t.classList.remove('hidden');
+            clearTimeout(t._timer);
+            t._timer = setTimeout(() => t.classList.add('hidden'), 2200);
+        }
+
+        // ============================================================
+        // 4. FULLSCREEN & LANDSCAPE LOCK
+        // ============================================================
+        async function toggleFullscreenLandscape() {
+            playBeep(820, 0.05);
+            const label = document.getElementById('fs-label');
+            try {
+                if (!document.fullscreenElement) {
+                    if (document.documentElement.requestFullscreen) {
+                        await document.documentElement.requestFullscreen();
+                    }
+                    if (screen.orientation && screen.orientation.lock) {
+                        try { await screen.orientation.lock('landscape'); } catch (e) {}
+                    }
+                    label.textContent = 'Keluar Fullscreen';
+                } else {
+                    if (document.exitFullscreen) await document.exitFullscreen();
+                    if (screen.orientation && screen.orientation.unlock) {
+                        try { screen.orientation.unlock(); } catch (e) {}
+                    }
+                    label.textContent = 'Fullscreen / Landscape';
+                }
+            } catch (e) {
+                showToast('Putar layar HP ke mode mendatar');
+            }
+        }
+
+        document.addEventListener('fullscreenchange', () => {
+            document.getElementById('fs-label').textContent =
+                document.fullscreenElement ? 'Keluar Fullscreen' : 'Fullscreen / Landscape';
+        });
+
+        // ============================================================
+        // 5. MENU & NAVIGASI VIEW
+        // ============================================================
+        function renderMenu() {
+            const visibleCount = 4;
+            let start = Math.max(0, Math.min(selectedIndex - (visibleCount - 1), menuItems.length - visibleCount));
+            const slice = menuItems.slice(start, start + visibleCount);
+
+            elMenuList.innerHTML = slice.map((item, idx) => {
+                const actualIndex = start + idx;
+                const isSelected = actualIndex === selectedIndex;
+                return `
+                    <div onclick="selectAndOpen(${actualIndex})"
+                         class="flex-1 flex items-center justify-center cursor-pointer transition-colors px-2 ${
+                             isSelected
+                                 ? 'bg-white text-black'
+                                 : 'bg-black text-white hover:bg-zinc-900'
+                         }">
+                        <span>${item.label}</span>
+                    </div>
+                `;
+            }).join('');
+
+            const maxStart = Math.max(1, menuItems.length - visibleCount);
+            const pct = (start / maxStart) * 50;
+            elMenuThumb.style.top = `${pct}%`;
+        }
+
+        function selectAndOpen(idx) {
+            selectedIndex = idx;
+            renderMenu();
+            pressOk();
+        }
+
+        function switchView(view) {
+            currentView = view;
+            [viewMenu, viewSpeed, viewMap, viewTimer, viewResult, viewHistory, viewOffline].forEach(v => v.classList.add('hidden'));
+
+            if (view === 'MENU') {
+                elTitle.textContent = 'Drag Mode';
+                viewMenu.classList.remove('hidden');
+                elBottomHint.innerHTML = 'Pilih menu dengan <strong class="text-white">▲/▼</strong> lalu tekan <strong class="text-white">▶</strong>.';
+            } else if (view === 'SPEED') {
+                elTitle.textContent = 'Speed Mode';
+                viewSpeed.classList.remove('hidden');
+                elBottomHint.innerHTML = 'Speedometer GPS real-time (jalan offline). Tekan <strong class="text-white">◀</strong> kembali.';
+            } else if (view === 'MAP') {
+                elTitle.textContent = 'Map Track 201m';
+                viewMap.classList.remove('hidden');
+                elBottomHint.innerHTML = 'Tap peta: <strong class="text-emerald-400">START</strong> &amp; <strong class="text-red-400">FINISH</strong>. Saat offline gunakan mode <strong class="text-white">Radar</strong>.';
+                setTimeout(() => {
+                    initOrResizeMap();
+                    updateMapOrRadarVisibility();
+                }, 80);
+            } else if (view === 'TIMER') {
+                elTitle.textContent = isDemoMode ? 'Custom / Sim 201m' : (isMapRaceMode ? 'Map Race 201m' : `Distance - ${targetDistance}m`);
+                viewTimer.classList.remove('hidden');
+            } else if (view === 'RESULT') {
+                elTitle.textContent = 'Run Result';
+                viewResult.classList.remove('hidden');
+                elBottomHint.innerHTML = 'Tekan <strong class="text-white">▶</strong> untuk ulang, atau <strong class="text-white">◀</strong> ke menu.';
+            } else if (view === 'HISTORY') {
+                elTitle.textContent = 'History';
+                renderHistory();
+                viewHistory.classList.remove('hidden');
+                elBottomHint.innerHTML = 'Tekan <strong class="text-white">◀</strong> untuk kembali ke menu.';
+            } else if (view === 'OFFLINE') {
+                elTitle.textContent = 'Offline Setup';
+                refreshCachedTileCount();
+                updateOfflineSetupUI();
+                viewOffline.classList.remove('hidden');
+                elBottomHint.innerHTML = 'Pantau status PWA, Wake Lock, &amp; cache tile peta.';
+            }
+        }
+
+        // ============================================================
+        // 6. AKSI 4 TOMBOL FISIK
+        // ============================================================
+        function pressUp() {
+            playBeep(700, 0.04);
+            if (currentView === 'MENU') {
+                selectedIndex = (selectedIndex - 1 + menuItems.length) % menuItems.length;
+                renderMenu();
+            } else if (currentView === 'HISTORY') {
+                document.getElementById('history-container').scrollTop -= 40;
+            } else if (currentView === 'MAP' && map && !forceRadarMode) {
+                map.zoomIn();
+            }
+        }
+
+        function pressDown() {
+            playBeep(620, 0.04);
+            if (currentView === 'MENU') {
+                selectedIndex = (selectedIndex + 1) % menuItems.length;
+                renderMenu();
+            } else if (currentView === 'HISTORY') {
+                document.getElementById('history-container').scrollTop += 40;
+            } else if (currentView === 'MAP' && map && !forceRadarMode) {
+                map.zoomOut();
+            }
+        }
+
+        function pressOk() {
+            playBeep(1000, 0.07);
+            if (currentView === 'MENU') {
+                const chosen = menuItems[selectedIndex];
+                if (chosen.id === 'speed') switchView('SPEED');
+                else if (chosen.id === 'map201') switchView('MAP');
+                else if (chosen.id === 'history') switchView('HISTORY');
+                else if (chosen.id === 'offline') switchView('OFFLINE');
+                else if (chosen.id === 'custom') {
+                    isDemoMode = true;
+                    isMapRaceMode = false;
+                    targetDistance = 201;
+                    prepareTimerView();
+                } else {
+                    isDemoMode = false;
+                    isMapRaceMode = false;
+                    targetDistance = chosen.target;
+                    prepareTimerView();
+                }
+            } else if (currentView === 'MAP') {
+                if (startLatLng && finishLatLng) startRaceFromMap();
+                else showToast('Pilih titik START & FINISH di peta dulu');
+            } else if (currentView === 'TIMER') {
+                if (runState === 'IDLE') {
+                    if (isDemoMode) startCountdownThenDemo();
+                    else armGpsRun();
+                } else if (runState === 'ARMED') {
+                    startRun(false);
+                }
+            } else if (currentView === 'RESULT') {
+                prepareTimerView();
+            }
+        }
+
+        function pressBack() {
+            playBeep(480, 0.06);
+            stopAllTimers();
+            runState = 'IDLE';
+            switchView('MENU');
+        }
+
+        // ============================================================
+        // 7. PETA LEAFLET + SIMPAN TREK + OFFLINE RADAR
+        // ============================================================
+        function saveTrackToStorage() {
+            if (startLatLng && finishLatLng) {
+                localStorage.setItem(STORAGE_KEY_TRACK, JSON.stringify({
+                    start: { lat: startLatLng.lat, lng: startLatLng.lng },
+                    finish: { lat: finishLatLng.lat, lng: finishLatLng.lng },
+                    dist: targetDistance
+                }));
+            } else {
+                localStorage.removeItem(STORAGE_KEY_TRACK);
+            }
+            updateOfflineSetupUI();
+        }
+
+        function loadSavedTrack() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY_TRACK);
+                if (!raw) return;
+                const data = JSON.parse(raw);
+                if (data.start && data.finish) {
+                    startLatLng = { lat: data.start.lat, lng: data.start.lng };
+                    finishLatLng = { lat: data.finish.lat, lng: data.finish.lng };
+                    targetDistance = data.dist || 201;
+                }
+            } catch (e) {}
+        }
+
+        function initOrResizeMap() {
+            if (typeof L === 'undefined') {
+                forceRadarMode = true;
+                updateMapOrRadarVisibility();
+                return;
+            }
+            if (!map) {
+                const initialLat = startLatLng ? startLatLng.lat : (currentCoords ? currentCoords.lat : -7.3167);
+                const initialLon = startLatLng ? startLatLng.lng : (currentCoords ? currentCoords.lon : 110.1833);
+
+                map = L.map('track-map', { zoomControl: true, attributionControl: false }).setView([initialLat, initialLon], 17);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 20 }).addTo(map);
+                map.on('click', onMapTap);
+
+                if (startLatLng && finishLatLng) drawSavedMarkersOnMap();
+                if (currentCoords) updateUserMarker(currentCoords.lat, currentCoords.lon);
+            } else {
+                map.invalidateSize();
+            }
+        }
+
+        function drawSavedMarkersOnMap() {
+            if (!map || !startLatLng) return;
+            if (startMarker) map.removeLayer(startMarker);
+            startMarker = L.circleMarker([startLatLng.lat, startLatLng.lng], {
+                radius: 8, color: '#ffffff', weight: 2, fillColor: '#10b981', fillOpacity: 1
+            }).addTo(map).bindTooltip('START', { permanent: true, direction: 'top', offset: [0, -8] });
+
+            if (finishLatLng) {
+                if (finishMarker) map.removeLayer(finishMarker);
+                finishMarker = L.circleMarker([finishLatLng.lat, finishLatLng.lng], {
+                    radius: 8, color: '#ffffff', weight: 2, fillColor: '#ef4444', fillOpacity: 1
+                }).addTo(map).bindTooltip('FINISH', { permanent: true, direction: 'top', offset: [0, -8] });
+
+                if (trackLine) map.removeLayer(trackLine);
+                trackLine = L.polyline([[startLatLng.lat, startLatLng.lng], [finishLatLng.lat, finishLatLng.lng]], {
+                    color: '#ff3b2f', weight: 3.5, dashArray: '6, 6'
+                }).addTo(map);
+
+                const distBadge = document.getElementById('map-dist-badge');
+                distBadge.textContent = `${targetDistance} m`;
+                distBadge.classList.remove('hidden');
+                document.getElementById('map-step-badge').innerHTML = '<span class="text-emerald-400 font-bold">SIAP RACE</span>';
+                document.getElementById('btn-map-start').disabled = false;
+                map.fitBounds(L.latLngBounds([[startLatLng.lat, startLatLng.lng], [finishLatLng.lat, finishLatLng.lng]]), { padding: [30, 30] });
+            }
+        }
+
+        function onMapTap(e) {
+            playBeep(880, 0.05);
+            const clicked = e.latlng;
+            if (!startLatLng) {
+                startLatLng = { lat: clicked.lat, lng: clicked.lng };
+                drawSavedMarkersOnMap();
+                document.getElementById('map-step-badge').innerHTML = 'Tap peta: <span class="text-red-400 font-bold">FINISH</span>';
+                showToast('START dipilih! Tap arah FINISH');
+            } else {
+                if (lockTo201) {
+                    const brng = calculateBearing(startLatLng.lat, startLatLng.lng, clicked.lat, clicked.lng);
+                    const dest = destinationPoint(startLatLng.lat, startLatLng.lng, brng, 201);
+                    finishLatLng = { lat: dest.lat, lng: dest.lng };
+                } else {
+                    finishLatLng = { lat: clicked.lat, lng: clicked.lng };
+                }
+                targetDistance = Math.round(haversine(startLatLng.lat, startLatLng.lng, finishLatLng.lat, finishLatLng.lng));
+                drawSavedMarkersOnMap();
+                saveTrackToStorage();
+                drawOfflineRadar();
+            }
+        }
+
+        function toggleRadarMode() {
+            playBeep(760, 0.04);
+            forceRadarMode = !forceRadarMode;
+            updateMapOrRadarVisibility();
+        }
+
+        function updateMapOrRadarVisibility() {
+            const mapEl = document.getElementById('track-map');
+            const radarEl = document.getElementById('offline-radar');
+            const btnTxt = document.getElementById('radar-toggle-txt');
+            const showRadar = forceRadarMode || (!navigator.onLine && cachedTilesCount === 0) || typeof L === 'undefined';
+
+            if (showRadar) {
+                mapEl.classList.add('hidden');
+                radarEl.classList.remove('hidden');
+                btnTxt.textContent = 'Peta';
+                drawOfflineRadar();
+            } else {
+                radarEl.classList.add('hidden');
+                mapEl.classList.remove('hidden');
+                btnTxt.textContent = 'Radar';
+                if (map) map.invalidateSize();
+            }
+        }
+
+        function drawOfflineRadar() {
+            const canvas = document.getElementById('radar-canvas');
+            const info = document.getElementById('radar-info');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width = canvas.offsetWidth || 280;
+            const h = canvas.height = canvas.offsetHeight || 150;
+            ctx.clearRect(0, 0, w, h);
+
+            if (!startLatLng || !finishLatLng) {
+                info.textContent = 'Belum ada titik START/FINISH tersimpan';
+                return;
+            }
+
+            const cx = w / 2, cy = h / 2;
+            const brng = calculateBearing(startLatLng.lat, startLatLng.lng, finishLatLng.lat, finishLatLng.lng);
+            const r = Math.min(w, h) * 0.34;
+            const sx = cx - Math.sin(brng) * r;
+            const sy = cy + Math.cos(brng) * r;
+            const fx = cx + Math.sin(brng) * r;
+            const fy = cy - Math.cos(brng) * r;
+
+            // Garis lintasan
+            ctx.strokeStyle = '#ff3b2f';
+            ctx.lineWidth = 3;
+            ctx.setLineDash([5, 4]);
+            ctx.beginPath();
+            ctx.moveTo(sx, sy);
+            ctx.lineTo(fx, fy);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Titik START
+            ctx.fillStyle = '#10b981';
+            ctx.beginPath();
+            ctx.arc(sx, sy, 6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#fff';
+            ctx.font = 'bold 9px monospace';
+            ctx.fillText('START', sx - 14, sy + 14);
+
+            // Titik FINISH
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath();
+            ctx.arc(fx, fy, 6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#fff';
+            ctx.fillText('FINISH', fx - 16, fy - 10);
+
+            const deg = ((brng * 180 / Math.PI) + 360) % 360;
+            let extra = '';
+            if (currentCoords) {
+                const dStart = Math.round(haversine(currentCoords.lat, currentCoords.lon, startLatLng.lat, startLatLng.lng));
+                extra = ` | Anda->START: ${dStart}m`;
+            }
+            info.textContent = `Trek: ${targetDistance}m | Arah: ${Math.round(deg)}°${extra}`;
+        }
+
+        function centerMapOnGPS() {
+            playBeep(760, 0.04);
+            if (currentCoords && map) {
+                map.setView([currentCoords.lat, currentCoords.lon], 18);
+                showToast('Peta dipusatkan ke GPS');
+            } else {
+                showToast('Sinyal GPS belum terkunci');
+            }
+        }
+
+        function resetMapTrack() {
+            playBeep(520, 0.05);
+            startLatLng = null;
+            finishLatLng = null;
+            if (map) {
+                if (startMarker) { map.removeLayer(startMarker); startMarker = null; }
+                if (finishMarker) { map.removeLayer(finishMarker); finishMarker = null; }
+                if (trackLine) { map.removeLayer(trackLine); trackLine = null; }
+            }
+            saveTrackToStorage();
+            document.getElementById('map-dist-badge').classList.add('hidden');
+            document.getElementById('map-step-badge').innerHTML = 'Tap peta: <span class="text-emerald-400 font-bold">START</span>';
+            document.getElementById('btn-map-start').disabled = true;
+            drawOfflineRadar();
+            showToast('Titik START & FINISH direset');
+        }
+
+        function toggleLock201() {
+            playBeep(820, 0.04);
+            lockTo201 = !lockTo201;
+            const btn = document.getElementById('btn-lock-201');
+            btn.textContent = `201m: ${lockTo201 ? 'ON' : 'OFF'}`;
+            btn.className = lockTo201
+                ? 'px-2 py-1 rounded bg-emerald-900/60 border border-emerald-500/70 text-emerald-300 active:scale-95'
+                : 'px-2 py-1 rounded bg-zinc-800 border border-zinc-600 text-zinc-300 active:scale-95';
+        }
+
+        function startRaceFromMap() {
+            if (!startLatLng || !finishLatLng) return;
+            playBeep(1100, 0.08);
+            isDemoMode = false;
+            isMapRaceMode = true;
+            targetDistance = Math.round(haversine(startLatLng.lat, startLatLng.lng, finishLatLng.lat, finishLatLng.lng));
+            prepareTimerView();
+            armGpsRun();
+        }
+
+        function updateUserMarker(lat, lon) {
+            if (!map || typeof L === 'undefined') return;
+            if (!userMarker) {
+                userMarker = L.circleMarker([lat, lon], {
+                    radius: 5, color: '#60a5fa', weight: 2, fillColor: '#3b82f6', fillOpacity: 1
+                }).addTo(map);
+            } else {
+                userMarker.setLatLng([lat, lon]);
+            }
+        }
+
+        // ============================================================
+        // 8. TIMER, COUNTDOWN LAMPU START & SIMULASI
+        // ============================================================
+        function prepareTimerView() {
+            stopAllTimers();
+            runState = 'IDLE';
+            currentDistance = 0;
+            currentSpeed = 0;
+            topSpeed = 0;
+            trapSpeed = 0;
+            split60ft = null;
+            split060 = null;
+
+            elTimerBadge.textContent = isDemoMode ? 'SIM' : (isMapRaceMode ? `MAP ${targetDistance}M` : `${targetDistance}M`);
+            elTargetDistLabel.textContent = targetDistance;
+            elTimerDigits.textContent = '00.000';
+            elTimerDigits.className = 'text-4xl sm:text-6xl font-extrabold tracking-tight text-white tabular-nums leading-none';
+            elSpeedDigits.textContent = '0.0';
+            elDistDigits.textContent = '0.0';
+            elTimerStatus.textContent = isDemoMode ? 'PRESS ▶ START' : 'PRESS ▶ ARM';
+            elTimerStatus.className = 'text-amber-400 font-bold tracking-wider';
+
+            resetTreeBulbs();
+            elChristmasTree.classList.toggle('hidden', !isDemoMode);
+
+            elBottomHint.innerHTML = isDemoMode
+                ? 'Tekan <strong class="text-white">▶</strong> untuk countdown lampu start &amp; simulasi 201m.'
+                : 'Tekan <strong class="text-white">▶</strong> untuk ARM (auto-start GPS saat &gt; 3 km/h).';
+
+            switchView('TIMER');
+        }
+
+        function resetTreeBulbs() {
+            ['bulb-1', 'bulb-2', 'bulb-3', 'bulb-go'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.className = 'tree-bulb rounded-full bg-zinc-800 border border-zinc-600 ' + (id === 'bulb-go' ? 'w-4 h-4' : 'w-3.5 h-3.5');
+            });
+        }
+
+        function startCountdownThenDemo() {
+            runState = 'COUNTDOWN';
+            resetTreeBulbs();
+            elChristmasTree.classList.remove('hidden');
+            elTimerStatus.textContent = 'READY...';
+
+            const steps = [
+                { delay: 400, id: 'bulb-1', cls: 'bulb-amber-on', freq: 650, label: 'SET...' },
+                { delay: 1000, id: 'bulb-2', cls: 'bulb-amber-on', freq: 650, label: 'SET...' },
+                { delay: 1600, id: 'bulb-3', cls: 'bulb-amber-on', freq: 650, label: 'STAGE' },
+                { delay: 2200, id: 'bulb-go', cls: 'bulb-green-on', freq: 1350, label: 'GO!!!', go: true },
+            ];
+
+            steps.forEach(s => {
+                const t = setTimeout(() => {
+                    if (runState !== 'COUNTDOWN') return;
+                    document.getElementById(s.id).classList.add(s.cls);
+                    elTimerStatus.textContent = s.label;
+                    playBeep(s.freq, s.go ? 0.25 : 0.1, 0.18);
+                    if (s.go) startRun(true);
+                }, s.delay);
+                countdownTimeouts.push(t);
+            });
+        }
+
+        function armGpsRun() {
+            runState = 'ARMED';
+            elTimerStatus.textContent = isMapRaceMode ? 'ARMED (MAP)' : 'ARMED (GO!)';
+            elTimerStatus.className = 'text-emerald-400 font-bold tracking-wider animate-pulse';
+            elTimerDigits.className = 'text-4xl sm:text-6xl font-extrabold tracking-tight text-amber-400 tabular-nums leading-none';
+        }
+
+        function startRun(demo) {
+            runState = demo ? 'DEMO' : 'RUNNING';
+            runStartTime = performance.now();
+            currentDistance = 0;
+            topSpeed = 0;
+            split60ft = null;
+            split060 = null;
+
+            elTimerStatus.textContent = demo ? 'DEMO RUN...' : 'RUNNING';
+            elTimerStatus.className = 'text-emerald-400 font-bold tracking-wider';
+            elTimerDigits.className = 'text-4xl sm:text-6xl font-extrabold tracking-tight text-emerald-400 tabular-nums leading-none';
+            if (!demo) playBeep(1300, 0.2);
+
+            timerInterval = setInterval(() => {
+                elTimerDigits.textContent = formatTime((performance.now() - runStartTime) / 1000);
+            }, 16);
+
+            if (demo) {
+                const dt = 0.03;
+                let simDist = 0;
+                let simSpeedMs = 0;
+                const factor = 0.96 + Math.random() * 0.12;
+                demoInterval = setInterval(() => {
+                    if (runState !== 'DEMO') return;
+                    const elapsed = (performance.now() - runStartTime) / 1000;
+                    const maxMs = 46.0 * factor;
+                    const accel = Math.max(2.4, (11.8 * factor) * (1 - simSpeedMs / maxMs));
+                    simSpeedMs += accel * dt;
+                    simDist += simSpeedMs * dt;
+                    processFrame(simSpeedMs * 3.6, simDist, elapsed, true);
+                }, dt * 1000);
+            }
+        }
+
+        function processFrame(speedKmh, distM, elapsedSec, demo) {
+            currentSpeed = speedKmh;
+            currentDistance = distM;
+            if (speedKmh > topSpeed) topSpeed = speedKmh;
+            if (split60ft === null && distM >= DIST_60FT) split60ft = elapsedSec;
+            if (split060 === null && speedKmh >= 60) split060 = elapsedSec;
+
+            elSpeedDigits.textContent = speedKmh.toFixed(1);
+            elDistDigits.textContent = Math.min(targetDistance, distM).toFixed(1);
+
+            if (distM >= targetDistance) finishRun(elapsedSec, speedKmh, demo);
+        }
+
+        function finishRun(finalTime, finalSpeed, demo) {
+            stopAllTimers();
+            runState = 'FINISHED';
+            trapSpeed = finalSpeed;
+            playBeep(1500, 0.25, 0.18);
+
+            document.getElementById('res-mode-tag').textContent = demo ? `${targetDistance}M SIM` : (isMapRaceMode ? `MAP ${targetDistance}M` : `${targetDistance}M`);
+            document.getElementById('res-et').textContent = formatTime(finalTime);
+            document.getElementById('res-trap').textContent = `${trapSpeed.toFixed(1)}`;
+            document.getElementById('res-top').textContent = `${topSpeed.toFixed(1)}`;
+            document.getElementById('res-60ft').textContent = split60ft ? `${split60ft.toFixed(2)}s` : '--.--';
+            document.getElementById('res-060').textContent = split060 ? `${split060.toFixed(2)}s` : '--.--';
+
+            saveHistory({
+                et: finalTime,
+                dist: targetDistance,
+                trap: trapSpeed,
+                top: topSpeed,
+                demo: demo,
+                mapMode: isMapRaceMode
+            });
+            switchView('RESULT');
+        }
+
+        function stopAllTimers() {
+            clearInterval(timerInterval);
+            clearInterval(demoInterval);
+            countdownTimeouts.forEach(t => clearTimeout(t));
+            countdownTimeouts = [];
+            timerInterval = null;
+            demoInterval = null;
+        }
+
+        function resetPeakSpeed() {
+            playBeep(600, 0.05);
+            peakSpeedOnly = 0;
+            document.getElementById('live-speed-max').textContent = '0.0 km/h';
+        }
+
+        function formatTime(sec) {
+            const w = Math.floor(sec);
+            const ms = Math.floor((sec - w) * 1000);
+            return `${String(w).padStart(2, '0')}.${String(ms).padStart(3, '0')}`;
+        }
+
+        // ============================================================
+        // 9. GPS & GEOMETRI HAVERSINE
+        // ============================================================
+        function initGPS() {
+            if (!('geolocation' in navigator)) return;
+            navigator.geolocation.watchPosition(
+                (pos) => {
+                    const { latitude, longitude, speed, accuracy } = pos.coords;
+                    currentCoords = { lat: latitude, lon: longitude };
+                    const accStr = `±${Math.round(accuracy)}m`;
+                    elGpsAcc.textContent = accStr;
+                    elStatusAcc.textContent = accStr;
+                    document.getElementById('live-speed-acc').textContent = accStr;
+
+                    if (accuracy <= 12) {
+                        elGpsIcon.className = 'w-3.5 h-3.5 text-emerald-400';
+                        elSig2.className = 'w-[2.5px] h-2 bg-white';
+                        elSig3.className = 'w-[2.5px] h-3 bg-white';
+                        document.getElementById('spd-gps-status').textContent = 'GPS LOCKED';
+                        document.getElementById('spd-gps-status').className = 'text-emerald-400 font-bold';
+                    } else {
+                        elGpsIcon.className = 'w-3.5 h-3.5 text-amber-400';
+                        elSig2.className = 'w-[2.5px] h-2 bg-white';
+                        elSig3.className = 'w-[2.5px] h-3 bg-white/30';
+                    }
+
+                    updateUserMarker(latitude, longitude);
+                    if (currentView === 'MAP' && !document.getElementById('offline-radar').classList.contains('hidden')) {
+                        drawOfflineRadar();
+                    }
+
+                    let spdKmh = (speed !== null && speed >= 0) ? speed * 3.6 : 0;
+                    let dDist = 0;
+
+                    if (lastPos) {
+                        dDist = haversine(lastPos.lat, lastPos.lon, latitude, longitude);
+                        const dTime = (pos.timestamp - lastPos.ts) / 1000;
+                        if (speed === null && dTime > 0 && dDist > 0.8) spdKmh = (dDist / dTime) * 3.6;
+                    }
+
+                    if (spdKmh > peakSpeedOnly) peakSpeedOnly = spdKmh;
+                    document.getElementById('live-speed-big').textContent = spdKmh.toFixed(1);
+                    document.getElementById('live-speed-max').textContent = `${peakSpeedOnly.toFixed(1)} km/h`;
+
+                    if (runState === 'ARMED') {
+                        elSpeedDigits.textContent = spdKmh.toFixed(1);
+                        let nearStart = false;
+                        if (isMapRaceMode && startLatLng) {
+                            nearStart = haversine(latitude, longitude, startLatLng.lat, startLatLng.lng) <= START_LINE_RADIUS_M;
+                        }
+                        if (spdKmh > LAUNCH_SPEED_KMH || (isMapRaceMode && nearStart && spdKmh > 1.5)) startRun(false);
+                    } else if (runState === 'RUNNING') {
+                        if (dDist >= 0.4) currentDistance += dDist;
+                        let distToCheck = currentDistance;
+                        if (isMapRaceMode && startLatLng && finishLatLng) {
+                            const distFromStart = haversine(startLatLng.lat, startLatLng.lng, latitude, longitude);
+                            const distToFinish = haversine(latitude, longitude, finishLatLng.lat, finishLatLng.lng);
+                            distToCheck = Math.max(currentDistance, distFromStart);
+                            if (distToFinish <= 8 && distFromStart > targetDistance * 0.7) distToCheck = targetDistance;
+                        }
+                        processFrame(spdKmh, distToCheck, (performance.now() - runStartTime) / 1000, false);
+                    }
+
+                    lastPos = { lat: latitude, lon: longitude, ts: pos.timestamp };
+                },
+                () => {
+                    elGpsIcon.className = 'w-3.5 h-3.5 text-red-500';
+                    elSig2.className = 'w-[2.5px] h-2 bg-white/30';
+                    elSig3.className = 'w-[2.5px] h-3 bg-white/30';
+                    document.getElementById('spd-gps-status').textContent = 'GPS ERROR';
+                    document.getElementById('spd-gps-status').className = 'text-red-400 font-bold';
+                },
+                { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
+            );
+        }
+
+        function haversine(lat1, lon1, lat2, lon2) {
+            const R = 6371000;
+            const toRad = d => d * Math.PI / 180;
+            const dLat = toRad(lat2 - lat1);
+            const dLon = toRad(lon2 - lon1);
+            const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+            return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        }
+
+        function calculateBearing(lat1, lon1, lat2, lon2) {
+            const toRad = d => d * Math.PI / 180;
+            const y = Math.sin(toRad(lon2 - lon1)) * Math.cos(toRad(lat2));
+            const x = Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) -
+                      Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(toRad(lon2 - lon1));
+            return Math.atan2(y, x);
+        }
+
+        function destinationPoint(lat, lon, bearingRad, distMeters) {
+            const R = 6371000;
+            const toRad = d => d * Math.PI / 180;
+            const toDeg = r => r * 180 / Math.PI;
+            const phi1 = toRad(lat), lam1 = toRad(lon), delta = distMeters / R;
+            const phi2 = Math.asin(Math.sin(phi1) * Math.cos(delta) + Math.cos(phi1) * Math.sin(delta) * Math.cos(bearingRad));
+            const lam2 = lam1 + Math.atan2(Math.sin(bearingRad) * Math.sin(delta) * Math.cos(phi1), Math.cos(delta) - Math.sin(phi1) * Math.sin(phi2));
+            return { lat: toDeg(phi2), lng: toDeg(lam2) };
+        }
+
+        // ============================================================
+        // 10. RIWAYAT (LOCALSTORAGE)
+        // ============================================================
+        function getHistory() {
+            try { return JSON.parse(localStorage.getItem(STORAGE_KEY_HISTORY) || '[]'); }
+            catch { return []; }
+        }
+
+        function saveHistory(item) {
+            const list = getHistory();
+            list.unshift(item);
+            if (list.length > 25) list.pop();
+            localStorage.setItem(STORAGE_KEY_HISTORY, JSON.stringify(list));
+        }
+
+        function clearHistory() {
+            playBeep(500, 0.06);
+            localStorage.removeItem(STORAGE_KEY_HISTORY);
+            renderHistory();
+            showToast('Riwayat dihapus');
+        }
+
+        function renderHistory() {
+            const list = getHistory();
+            document.getElementById('history-count').textContent = `${list.length} REC`;
+            const cont = document.getElementById('history-container');
+            if (list.length === 0) {
+                cont.innerHTML = `<div class="text-center text-zinc-500 py-6">Belum ada data.</div>`;
+                return;
+            }
+            cont.innerHTML = list.map(i => `
+                <div class="flex items-center justify-between border-b border-white/10 pb-1">
+                    <div>
+                        <span class="text-white font-bold">${formatTime(i.et)}s</span>
+                        <span class="text-zinc-400 text-[9px] ml-1">${i.dist}m${i.demo ? ' SIM' : (i.mapMode ? ' MAP' : '')}</span>
+                    </div>
+                    <div class="text-emerald-400">${i.trap.toFixed(1)} km/h</div>
+                </div>
+            `).join('');
+        }
+
+        // ============================================================
+        // INISIALISASI
+        // ============================================================
+        window.addEventListener('online', updateNetworkStatus);
+        window.addEventListener('offline', updateNetworkStatus);
+
+        registerInlineManifest();
+        registerInlineServiceWorker();
+        loadSavedTrack();
+        updateNetworkStatus();
+        renderMenu();
+        refreshCachedTileCount();
+        initGPS();
+    </script>
+</body>
+</html>
+```

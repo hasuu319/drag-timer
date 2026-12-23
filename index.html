@@ -9,6 +9,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="RaceBox 201M">
     <title>RaceBox 201M GPS - PWA Offline-Ready</title>
+    
 
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -172,7 +173,11 @@
             <span id="top-net-dot" class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
             <span>RACEBOX 201M PWA</span>
             <span id="top-net-badge" class="px-1.5 py-0.5 rounded bg-emerald-950 border border-emerald-700/70 text-[9px] text-emerald-300 font-bold">ONLINE</span>
-        </div>
+        </div><div id="gps-accuracy-badge" class="inline-flex items-center gap-2 rounded-full border border-red-500/40 bg-[#121316]/90 px-3 py-1.5 text-xs font-mono text-red-400 transition-colors">
+  <span id="gps-accuracy-dot" class="h-2.5 w-2.5 rounded-full bg-red-500 shadow-[0_0_8px_#ef4444]"></span>
+  <span id="gps-accuracy-text">GPS: MENUNGGU</span>
+</div>
+
 
         <div class="flex items-center gap-2">
             <!-- Tombol Wake Lock (Layar Tetap Menyala) -->
@@ -1587,7 +1592,39 @@
         updateNetworkStatus();
         renderMenu();
         refreshCachedTileCount();
-        initGPS();
+        initGPS();function updateGpsAccuracyUI(accuracyMeters) {
+  const badge = document.getElementById('gps-accuracy-badge');
+  const dot = document.getElementById('gps-accuracy-dot');
+  const text = document.getElementById('gps-accuracy-text');
+  if (!badge || !dot || !text) return;
+
+  badge.className = 'inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-mono transition-colors';
+  dot.className = 'h-2.5 w-2.5 rounded-full';
+
+  if (typeof accuracyMeters !== 'number' || Number.isNaN(accuracyMeters)) {
+    badge.classList.add('border-zinc-600', 'bg-[#121316]/90', 'text-zinc-300');
+    dot.classList.add('bg-zinc-400');
+    text.textContent = 'GPS: NO FIX';
+    return;
+  }
+
+  const acc = Math.round(accuracyMeters);
+
+  if (acc <= 5) {
+    badge.classList.add('border-emerald-500/50', 'bg-emerald-950/70', 'text-emerald-300');
+    dot.classList.add('bg-emerald-400', 'shadow-[0_0_10px_#34d399]');
+    text.textContent = `GPS ±${acc}m • LOCK`;
+  } else if (acc <= 15) {
+    badge.classList.add('border-amber-500/50', 'bg-amber-950/70', 'text-amber-300');
+    dot.classList.add('bg-amber-400', 'shadow-[0_0_10px_#fbbf24]');
+    text.textContent = `GPS ±${acc}m • FAIR`;
+  } else {
+    badge.classList.add('border-red-500/50', 'bg-red-950/70', 'text-red-300');
+    dot.classList.add('bg-red-500', 'shadow-[0_0_10px_#ef4444]');
+    text.textContent = `GPS ±${acc}m • WEAK`;
+  }
+}
+
     </script>
 </body>
 </html>

@@ -497,8 +497,7 @@
 
                 <!-- TOMBOL KANAN: KEMBALI (◀) & PILIH / OK (▶) -->
                 <div class="flex flex-col gap-5 sm:gap-8 shrink-0">
-                    <button id="btn-back" onclick="pressBack()if (currentView === 'SETTINGS') {
-  handleSettingsKey('LEFT');
+                    <button id="btn-back" onclick="pressBack()
   return;
 }
 " aria-label="Kembali" class="hw-btn w-11 h-11 sm:w-16 sm:h-16 rounded-full flex items-center justify-center text-zinc-400 hover:text-white">
@@ -506,9 +505,9 @@
                             <path d="M6 12l12-8v16z"/>
                         </svg>
                     </button>
-                    <button id="btn-ok" onclick="pressOk() if (currentView === 'SETTINGS') {
-  handleSettingsKey('RIGHT');
-  return;
+                    <button id="btn-ok" onclick="pressOk()
+ 
+  
 }
 
                     ) {

@@ -502,9 +502,13 @@
                             <path d="M6 12l12-8v16z"/>
                         </svg>
                     </button>
-                    <button id="btn-ok" onclick="pressOk()" aria-label="Pilih / Mulai" class="hw-btn w-11 h-11 sm:w-16 sm:h-16 rounded-full flex items-center justify-center text-zinc-400 hover:text-white relative">
+                    <button id="btn-ok" onclick="pressOk(else if (item.id === 'settings') {
+  openSettingsMenu();
+  return;
+})" aria-label="Pilih / Mulai" class="hw-btn w-11 h-11 sm:w-16 sm:h-16 rounded-full flex items-center justify-center text-zinc-400 hover:text-white relative">
                         <svg class="w-4 h-4 sm:w-5 sm:h-5 fill-current" viewBox="0 0 24 24">
-                            <path d="M18 12L6 4v16z"/>
+                            <path d="M18 12L6 4v16z"
+}
                         </svg>
                         <span class="w-2.5 h-2.5 rounded-full bg-zinc-300/80 absolute -bottom-1 -left-1 pointer-events-none"></span>
                     </button>
@@ -1209,7 +1213,10 @@ applySettingsToEngine();
             }
         }
 
-        function pressOk() {
+        function pressOk() {if (currentView === 'SETTINGS') {
+  handleSettingsKey('RIGHT');
+  return;
+}
             playBeep(1000, 0.07);
             if (currentView === 'MENU') {
                 const chosen = menuItems[selectedIndex];
@@ -1243,7 +1250,10 @@ applySettingsToEngine();
             }
         }
 
-        function pressBack() {
+        function pressBack() {if (currentView === 'SETTINGS') {
+  handleSettingsKey('LEFT');
+  return;
+}
             playBeep(480, 0.06);
             stopAllTimers();
             runState = 'IDLE';

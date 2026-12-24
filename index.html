@@ -553,6 +553,43 @@
   { id: 'storage', label: 'Storage' },
   { id: 'units', label: 'Units' }
 ];
+        const SETTINGS_KEY = 'racebox_201m_settings_v1';
+const DEFAULT_SETTINGS = {
+  lap: { mode: 'CIRCUIT', minSectorSec: 3, autoLapRadiusM: 12 },
+  drag: { targetDistanceM: 201, launchSpeedKmh: 0.3, nearStartSpeedKmh: 0.7, minDistStepM: 0.25, trapDistanceM: 201 },
+  wireless: { btEnabled: false, deviceName: 'RaceBox BLE', autoReconnect: true, streamHz: 10 },
+  brightness: { mode: 'MANUAL', level: 100, autoDimIdleSec: 0 },
+  gps: { highAccuracy: true, maxAgeMs: 0, timeoutMs: 1000, greenAccM: 5, fallbackDistM: 0.5 },
+  accelerometer: { enabled: false, preTriggerG: 0.35, axis: 'AUTO', calibrateOffset: 0 },
+  storage: { autoSaveRuns: true, format: 'JSON', maxRuns: 200 },
+  units: { speed: 'KMH', distance: 'M', temp: 'C' }
+};
+
+let appSettings = loadSettings();
+function loadSettings() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
+    return {
+      ...DEFAULT_SETTINGS,
+      ...raw,
+      lap: { ...DEFAULT_SETTINGS.lap, ...raw.lap },
+      drag: { ...DEFAULT_SETTINGS.drag, ...raw.drag },
+      wireless: { ...DEFAULT_SETTINGS.wireless, ...raw.wireless },
+      brightness: { ...DEFAULT_SETTINGS.brightness, ...raw.brightness },
+      gps: { ...DEFAULT_SETTINGS.gps, ...raw.gps },
+      accelerometer: { ...DEFAULT_SETTINGS.accelerometer, ...raw.accelerometer },
+      storage: { ...DEFAULT_SETTINGS.storage, ...raw.storage },
+      units: { ...DEFAULT_SETTINGS.units, ...raw.units }
+    };
+  } catch {
+    return structuredClone(DEFAULT_SETTINGS);
+  }
+}
+
+function saveSettings() {
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify(appSettings));
+  applySettingsToEngine();
+}
         let selectedIndex = 2; // Default sorot Map Track 201m
         let currentView = 'MENU'; // MENU | SPEED | MAP | TIMER | RESULT | HISTORY | OFFLINE
         let runState = 'IDLE'; // IDLE | COUNTDOWN | ARMED | RUNNING | DEMO | FINISHED

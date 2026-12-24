@@ -497,12 +497,20 @@
 
                 <!-- TOMBOL KANAN: KEMBALI (◀) & PILIH / OK (▶) -->
                 <div class="flex flex-col gap-5 sm:gap-8 shrink-0">
-                    <button id="btn-back" onclick="pressBack()" aria-label="Kembali" class="hw-btn w-11 h-11 sm:w-16 sm:h-16 rounded-full flex items-center justify-center text-zinc-400 hover:text-white">
+                    <button id="btn-back" onclick="pressBack()if (currentView === 'SETTINGS') {
+  handleSettingsKey('LEFT');
+  return;
+}
+" aria-label="Kembali" class="hw-btn w-11 h-11 sm:w-16 sm:h-16 rounded-full flex items-center justify-center text-zinc-400 hover:text-white">
                         <svg class="w-4 h-4 sm:w-5 sm:h-5 fill-current" viewBox="0 0 24 24">
                             <path d="M6 12l12-8v16z"/>
                         </svg>
                     </button>
-                    <button id="btn-ok" onclick="pressOk() 
+                    <button id="btn-ok" onclick="pressOk() if (currentView === 'SETTINGS') {
+  handleSettingsKey('RIGHT');
+  return;
+}
+
                     ) {
   openSettingsMenu();
   return;
